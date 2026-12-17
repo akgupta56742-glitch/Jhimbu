@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jhimku — Free Watch Party & Hangout Rooms</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#7c3aed" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Jhimku" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            base: '#0d0e14',
+            surface: '#14161f',
+            card: '#1b1e2b',
+            line: '#282c3f',
+            kosmi: '#7c3aed',
+            coral: '#f43f5e'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background: #0d0e14;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .mirror { transform: scaleX(-1); }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 0; }
+      15% { opacity: 1; transform: translateY(-20px) scale(1.15); }
+      100% { transform: translateY(-240px) scale(1); opacity: 0; }
+    }
+    .reaction-pop {
+      position: absolute;
+      bottom: 20px;
+      pointer-events: none;
+      animation: floatUp 2.6s ease-out forwards;
+      font-size: 2rem;
+      z-index: 40;
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2c3148; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Toasts -->
+  <div id="toasts" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Cast / Apps Modal (Kosmi-style picker) -->
+  <div id="cast-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="bg-surface border border-line rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+            <i data-lucide="tv" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Watch & Cast Together</h3>
+            <p class="text-[11px] text-zinc-400">Free for everyone in the room — no limits</p>
+          </div>
+        </div>
+        <button id="close-cast-modal" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex gap-1.5 bg-base p-1 rounded-xl border border-line">
+        <button data-ctab="url" class="ctab-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">YouTube / MP4</button>
+        <button data-ctab="file" class="ctab-btn flex-1 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Local Movie</button>
+        <button data-ctab="screen" class="ctab-btn flex-1 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Screen Share</button>
+      </div>
+
+      <!-- URL Panel -->
+      <div id="cpanel-url" class="space-y-3">
+        <input id="cast-url-input" type="url" placeholder="Paste YouTube link or direct .mp4 / .webm URL..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-base border border-line text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <input id="cast-title-input" type="text" maxlength="60" placeholder="Optional title (e.g. Movie Night Part 1)"
+          class="w-full px-3.5 py-2 rounded-xl bg-base border border-line text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="flex gap-2">
+          <button id="play-now-url-btn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="play" class="w-4 h-4"></i> Cast Now
+          </button>
+          <button id="add-queue-url-btn" class="px-4 py-2.5 rounded-xl bg-card hover:bg-white/10 border border-line text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="list-plus" class="w-4 h-4"></i> Add to Queue
+          </button>
+        </div>
+      </div>
+
+      <!-- Local File Panel -->
+      <div id="cpanel-file" class="hidden space-y-3">
+        <label for="local-file-input" class="w-full cursor-pointer p-4 rounded-xl bg-base hover:bg-white/5 border border-dashed border-indigo-500/40 flex items-center gap-3 transition">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+            <i data-lucide="file-video" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="file-label" class="text-xs sm:text-sm font-semibold text-white truncate">Choose .mp4 or .webm movie file</p>
+            <p class="text-[11px] text-zinc-400">Works on mobile & desktop</p>
+          </div>
+          <input id="local-file-input" type="file" accept="video/*" class="hidden" />
+        </label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="sync-file-btn" disabled class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold transition">
+            Sync Same File (HD Zero Lag)
+          </button>
+          <button id="stream-file-btn" disabled class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-bold transition">
+            Stream Live (Desktop Chrome)
+          </button>
+        </div>
+      </div>
+
+      <!-- Screen Share Panel -->
+      <div id="cpanel-screen" class="hidden space-y-3">
+        <div class="p-4 rounded-xl bg-base border border-line text-xs text-zinc-300 space-y-2">
+          <p class="font-semibold text-white">Share any browser tab, movie player, or desktop window.</p>
+          <p class="text-zinc-400">Make sure to check <strong>"Share tab audio"</strong> in the browser dialog. Works on desktop Chrome/Edge. DRM apps (Netflix/Prime/Hotstar) show a black screen due to copyright rules.</p>
+        </div>
+        <button id="start-screen-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="monitor-up" class="w-4 h-4"></i> Start Screen Share
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Room Modal -->
+  <div id="create-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="bg-surface border border-line rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Create a Free Room</h3>
+        <button id="close-create-modal" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label for="new-room-name" class="block text-zinc-400 font-semibold mb-1">Room Name</label>
+          <input id="new-room-name" type="text" maxlength="40" placeholder="e.g. Friday Movie Night"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-base border border-line text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="new-user-name" class="block text-zinc-400 font-semibold mb-1">Your Display Name</label>
+          <input id="new-user-name" type="text" maxlength="24" placeholder="e.g. Rahul"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-base border border-line text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <label class="flex items-center justify-between p-3 rounded-xl bg-base border border-line cursor-pointer">
+          <div>
+            <p class="font-semibold text-white">List in Public Lobby</p>
+            <p class="text-[11px] text-zinc-400">Turn off for a private code-only room</p>
+          </div>
+          <input id="new-room-public" type="checkbox" checked class="w-4 h-4 accent-indigo-500" />
+        </label>
+      </div>
+      <button id="confirm-create-btn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+        Launch Room
+      </button>
+    </div>
+  </div>
+
+  <!-- TURN / Network Modal -->
+  <div id="turn-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="bg-surface border border-line rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="wifi" class="w-4 h-4 text-emerald-400"></i> Network & TURN Relay
+        </h3>
+        <button id="close-turn-modal" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-zinc-300 leading-relaxed">
+        On Wi-Fi, free Google STUN usually connects directly. On strict <strong>Jio / Airtel 4G/5G</strong> mobile data across cities, add a free <strong>Metered OpenRelay</strong> key (20 GB/mo free) so video & screen share relay smoothly.
+      </p>
+      <div class="space-y-2.5 text-xs">
+        <input id="turn-domain" type="text" placeholder="App subdomain (e.g. myapp.metered.live)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-base border border-line text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <input id="turn-key" type="password" placeholder="Metered TURN API key"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-base border border-line text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <p id="turn-state-msg" class="text-[11px] text-zinc-400">Using free Google + Cloudflare STUN servers.</p>
+      </div>
+      <div class="flex justify-between gap-2">
+        <button id="turn-reset-btn" class="px-3.5 py-2 rounded-xl bg-card text-zinc-300 text-xs font-semibold">Reset</button>
+        <button id="turn-save-btn" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save & Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navbar (Lobby) -->
+  <header id="lobby-header" class="border-b border-line bg-surface/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-rose-500 flex items-center justify-center shadow-lg">
+          <i data-lucide="clapperboard" class="w-5 h-5 text-white"></i>
+        </div>
+        <span class="text-lg font-extrabold tracking-tight text-white">Jhimku</span>
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">100% Free</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="server-badge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full bg-card border border-line text-zinc-300">
+          <span id="server-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="server-text">Checking server...</span>
+        </span>
+        <button id="install-app-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition" title="Install Mobile App">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Install</span> App
+        </button>
+        <button id="open-turn-lobby" class="p-2 rounded-xl bg-card hover:bg-white/10 border border-line text-emerald-400 transition" title="Network / TURN">
+          <i data-lucide="wifi" class="w-4 h-4"></i>
+        </button>
+        <button id="open-create-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i> Create Room
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LOBBY VIEW (Kosmi-style Virtual Hangout Browser) -->
+  <main id="lobby-view" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <!-- Hero + Quick Join -->
+    <section class="rounded-3xl bg-gradient-to-br from-indigo-950/70 via-surface to-rose-950/40 border border-line p-6 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+      <div class="space-y-3 max-w-xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-indigo-200 text-xs font-semibold">
+          No Paywall • No Premium Plans • Unlimited Free Rooms
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          Hang out, video call &amp; watch movies together.
+        </h1>
+        <p class="text-sm text-zinc-300 leading-relaxed">
+          Kosmi-style virtual rooms built on your own self-hosted Socket.io + WebRTC server — watch YouTube, MP4 links, local files, or share your screen with friends in any city.
+        </p>
+      </div>
+
+      <div class="w-full lg:w-[360px] bg-base/80 border border-line rounded-2xl p-4 space-y-3 shrink-0">
+        <p class="text-xs font-bold uppercase tracking-wider text-zinc-400">Quick Join with Code</p>
+        <input id="quick-name" type="text" maxlength="24" placeholder="Your name"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-line text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="flex gap-2">
+          <input id="quick-code" type="text" maxlength="10" placeholder="ROOM CODE"
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-surface border border-line text-sm text-white uppercase tracking-wider font-bold placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="quick-join-btn" class="px-5 py-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 font-bold text-sm transition shrink-0">Join</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Rooms Grid -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+          <i data-lucide="compass" class="w-5 h-5 text-indigo-400"></i> Active Public Rooms
+        </h2>
+        <button id="refresh-rooms-btn" class="text-xs text-zinc-400 hover:text-white flex items-center gap-1 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+        </button>
+      </div>
+      <div id="rooms-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ROOM VIEW (Kosmi-style Stage + Bottom Dock + Video Strip + Right Sidebar) -->
+  <div id="room-view" class="hidden flex-1 flex flex-col lg:flex-row h-screen max-h-screen overflow-hidden bg-base">
+
+    <!-- Left: Stage + Video Strip + Bottom Dock -->
+    <div id="stage-area" class="flex-1 flex flex-col min-w-0 min-h-0">
+      <!-- Compact Room Top Bar -->
+      <div class="h-12 px-4 border-b border-line bg-surface flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="room-title-label" class="font-bold text-sm text-white truncate">Movie Room</span>
+          <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 text-[11px] font-bold tracking-wider shrink-0" id="room-code-badge">------</span>
+          <button id="copy-code-btn" class="text-zinc-400 hover:text-white p-1" title="Copy code"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] shrink-0">
+          <span id="room-mode-pill" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">Live</span>
+          <button id="stop-cast-top" class="hidden px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 font-semibold hover:bg-rose-500/35">Stop Cast</button>
+        </div>
+      </div>
+
+      <!-- Main Screen Area -->
+      <div class="flex-1 relative bg-black flex items-center justify-center overflow-hidden min-h-[220px]">
+        <div id="reactions-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-30"></div>
+
+        <div id="empty-stage" class="text-center px-6 space-y-3">
+          <div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center mx-auto text-indigo-400">
+            <i data-lucide="clapperboard" class="w-8 h-8"></i>
+          </div>
+          <h2 class="text-lg font-bold text-white">Nothing Playing Yet</h2>
+          <p class="text-xs text-zinc-400 max-w-sm mx-auto">Click <strong>Cast / Watch</strong> below to start a YouTube video, MP4 link, local movie file, or screen share.</p>
+          <button id="empty-cast-btn" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition">
+            <i data-lucide="tv" class="w-4 h-4"></i> Choose What to Watch
+          </button>
+        </div>
+
+        <iframe id="yt-frame" class="hidden w-full h-full border-0"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"></iframe>
+        <video id="stage-video" class="hidden w-full h-full object-contain bg-black" controls playsinline></video>
+      </div>
+
+      <!-- Bottom Participant Camera Strip (Kosmi style) -->
+      <div id="video-strip" class="h-24 sm:h-28 px-3 py-2 bg-surface/90 border-t border-line flex items-center gap-2.5 overflow-x-auto shrink-0">
+        <!-- Local Cam Tile -->
+        <div class="relative h-full aspect-video rounded-xl bg-card border border-line overflow-hidden flex items-center justify-center shrink-0">
+          <video id="local-cam" class="w-full h-full object-cover mirror hidden" autoplay muted playsinline></video>
+          <div id="local-cam-off" class="flex flex-col items-center">
+            <div id="local-avatar-letter" class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white">Y</div>
+          </div>
+          <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-semibold text-white">You</span>
+        </div>
+        <!-- Remote Cam Tiles inserted here -->
+        <div id="remote-cams" class="flex items-center gap-2.5 h-full"></div>
+      </div>
+
+      <!-- Floating Kosmi-style Bottom Control Dock -->
+      <div class="px-3 py-2.5 bg-surface border-t border-line flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <div class="flex items-center gap-1.5">
+          <button data-emoji="🍿" class="react-btn p-1.5 rounded-lg hover:bg-white/10 text-base">🍿</button>
+          <button data-emoji="😂" class="react-btn p-1.5 rounded-lg hover:bg-white/10 text-base">😂</button>
+          <button data-emoji="❤️" class="react-btn p-1.5 rounded-lg hover:bg-white/10 text-base">❤️</button>
+          <button data-emoji="🔥" class="react-btn p-1.5 rounded-lg hover:bg-white/10 text-base">🔥</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="dock-mic-btn" class="px-3 py-2 rounded-xl bg-card hover:bg-white/10 border border-line text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i id="dock-mic-icon" data-lucide="mic-off" class="w-4 h-4 text-rose-400"></i>
+            <span class="hidden sm:inline">Mic</span>
+          </button>
+          <button id="dock-cam-btn" class="px-3 py-2 rounded-xl bg-card hover:bg-white/10 border border-line text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i id="dock-cam-icon" data-lucide="video-off" class="w-4 h-4 text-rose-400"></i>
+            <span class="hidden sm:inline">Cam</span>
+          </button>
+          <button id="dock-cast-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="tv" class="w-4 h-4"></i>
+            <span>Cast / Watch</span>
+          </button>
+          <button id="dock-sync-btn" class="hidden px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-300 text-xs font-semibold items-center gap-1 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Sync</span>
+          </button>
+          <button id="dock-turn-btn" class="p-2 rounded-xl bg-card hover:bg-white/10 border border-line text-emerald-400 transition" title="Network / TURN">
+            <i data-lucide="wifi" class="w-4 h-4"></i>
+          </button>
+          <button id="dock-leave-btn" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1 transition">
+            <i data-lucide="phone-off" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <button id="dock-sidebar-toggle" class="lg:hidden px-2.5 py-2 rounded-xl bg-card border border-line text-zinc-300 text-xs font-semibold">
+          Chat
+        </button>
+        <div class="hidden lg:block w-16"></div>
+      </div>
+    </div>
+
+    <!-- Right Sidebar (Chat / Queue / People) -->
+    <aside id="right-sidebar" class="hidden lg:flex w-full lg:w-80 bg-surface border-t lg:border-t-0 lg:border-l border-line flex-col shrink-0 h-72 lg:h-full">
+      <div class="flex border-b border-line p-1.5 gap-1 shrink-0">
+        <button data-stab="chat" class="stab-btn flex-1 py-1.5 rounded-lg text-xs font-bold bg-card text-white">Chat</button>
+        <button data-stab="queue" class="stab-btn flex-1 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white">Queue (<span id="queue-count">0</span>)</button>
+        <button data-stab="people" class="stab-btn flex-1 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white">People (<span id="people-count">1</span>)</button>
+      </div>
+
+      <!-- Chat Tab -->
+      <div id="spanel-chat" class="flex-1 flex flex-col min-h-0">
+        <div id="chat-log" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-sm"></div>
+        <form id="chat-form" class="p-2.5 border-t border-line flex gap-2 shrink-0">
+          <input id="chat-input" type="text" maxlength="400" placeholder="Send a message..."
+            class="flex-1 px-3 py-2 rounded-xl bg-base border border-line text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shrink-0">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+
+      <!-- Queue Tab -->
+      <div id="spanel-queue" class="hidden flex-1 flex-col min-h-0 p-3 space-y-2.5 overflow-y-auto">
+        <div id="queue-list" class="space-y-2"></div>
+        <button id="queue-open-add" class="w-full py-2 rounded-xl bg-card hover:bg-white/10 border border-dashed border-line text-xs font-semibold text-indigo-300 flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Video to Queue
+        </button>
+      </div>
+
+      <!-- People Tab -->
+      <div id="spanel-people" class="hidden flex-1 flex-col min-h-0 p-3 space-y-2 overflow-y-auto">
+        <div id="people-list" class="space-y-2"></div>
+        <button id="people-invite-btn" class="w-full mt-2 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-indigo-200 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <i data-lucide="link" class="w-3.5 h-3.5"></i> Copy Invite Link
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Socket.io loader with deterministic onload/onerror callback -->
+  <script>
+    window.__socketLoadState = 'loading';
+    window.__onSocketReady = null;
+    (function loadSocketScript() {
+      const s = document.createElement('script');
+      s.src = '/socket.io/socket.io.js';
+      s.onload = () => {
+        window.__socketLoadState = 'loaded';
+        if (typeof window.__onSocketReady === 'function') window.__onSocketReady(true);
+      };
+      s.onerror = () => {
+        window.__socketLoadState = 'failed';
+        if (typeof window.__onSocketReady === 'function') window.__onSocketReady(false);
+      };
+      document.head.appendChild(s);
+    })();
+  </script>
+
+  <script>
+    (() => {
+      const DEFAULT_ICE = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' }
+      ];
+
+      const state = {
+        liveServer: false,
+        socket: null,
+        myId: 'local-me',
+        myName: 'You',
+        room: null,
+        members: [],
+        queue: [],
+        localStream: null,
+        camOn: false,
+        micOn: false,
+        pcs: new Map(), // key -> RTCPeerConnection
+        pendingIce: new Map(), // key -> RTCIceCandidateInit[]
+        activeMediaType: null, // 'youtube' | 'direct' | 'file-sync' | 'file-stream' | 'screen' | 'remote'
+        localFile: null,
+        localFileUrl: null,
+        castStream: null,
+        applyingSync: false,
+        iceServers: [...DEFAULT_ICE]
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const refreshIcons = () => { try { lucide && lucide.createIcons(); } catch (_) {} };
+      const escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+      function toast(msg, type = 'info') {
+        const cls = {
+          info: 'border-indigo-500/40 text-zinc-100',
+          success: 'border-emerald-500/40 text-emerald-200',
+          error: 'border-rose-500/40 text-rose-200',
+          warn: 'border-amber-500/40 text-amber-200'
+        }[type] || 'border-line text-white';
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto bg-surface ${cls} border rounded-xl px-3.5 py-2.5 text-xs font-medium shadow-xl transition-all duration-300`;
+        el.textContent = msg;
+        $('toasts').appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3400);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => toast(`${label} copied!`, 'success')).catch(() => fallbackCopy(text, label));
+        } else fallbackCopy(text, label);
+      }
+      function fallbackCopy(text, label) {
+        try {
+          const t = document.createElement('textarea');
+          t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+          document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+          toast(`${label} copied!`, 'success');
+        } catch (_) { toast(`Copy: ${text}`, 'warn'); }
+      }
+
+      function parseYT(url) {
+        try {
+          const u = new URL(url.trim());
+          if (u.hostname.includes('youtu.be')) return u.pathname.slice(1).split('/')[0].split('?')[0];
+          if (u.hostname.includes('youtube.com')) {
+            if (u.pathname.startsWith('/embed/')) return u.pathname.split('/embed/')[1].split('/')[0];
+            if (u.pathname.startsWith('/shorts/')) return u.pathname.split('/shorts/')[1].split('/')[0];
+            if (u.pathname.startsWith('/live/')) return u.pathname.split('/live/')[1].split('/')[0];
+            return u.searchParams.get('v');
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      // ---------- Modals ----------
+      const toggleModal = (id, open) => {
+        const m = $(id);
+        m.classList.toggle('hidden', !open);
+        m.classList.toggle('flex', open);
+      };
+      $('open-create-btn').onclick = () => toggleModal('create-modal', true);
+      $('close-create-modal').onclick = () => toggleModal('create-modal', false);
+      $('dock-cast-btn').onclick = () => toggleModal('cast-modal', true);
+      $('empty-cast-btn').onclick = () => toggleModal('cast-modal', true);
+      $('close-cast-modal').onclick = () => toggleModal('cast-modal', false);
+      $('queue-open-add').onclick = () => toggleModal('cast-modal', true);
+      $('open-turn-lobby').onclick = () => toggleModal('turn-modal', true);
+      $('dock-turn-btn').onclick = () => toggleModal('turn-modal', true);
+      $('close-turn-modal').onclick = () => toggleModal('turn-modal', false);
+
+      ['cast-modal', 'create-modal', 'turn-modal'].forEach(id => {
+        $(id).addEventListener('click', (e) => { if (e.target.id === id) toggleModal(id, false); });
+      });
+
+      // Cast modal tabs
+      document.querySelectorAll('.ctab-btn').forEach(btn => {
+        btn.onclick = () => {
+          const t = btn.dataset.ctab;
+          document.querySelectorAll('.ctab-btn').forEach(b => {
+            b.classList.toggle('bg-indigo-600', b === btn);
+            b.classList.toggle('text-white', b === btn);
+            b.classList.toggle('text-zinc-400', b !== btn);
+          });
+          ['url', 'file', 'screen'].forEach(k => $(`cpanel-${k}`).classList.toggle('hidden', k !== t));
+        };
+      });
+
+      // Sidebar tabs
+      document.querySelectorAll('.stab-btn').forEach(btn => {
+        btn.onclick = () => {
+          const t = btn.dataset.stab;
+          document.querySelectorAll('.stab-btn').forEach(b => {
+            b.classList.toggle('bg-card', b === btn);
+            b.classList.toggle('text-white', b === btn);
+            b.classList.toggle('text-zinc-400', b !== btn);
+          });
+          ['chat', 'queue', 'people'].forEach(k => {
+            const p = $(`spanel-${k}`);
+            p.classList.toggle('hidden', k !== t);
+            p.classList.toggle('flex', k === t);
+          });
+        };
+      });
+
+      $('dock-sidebar-toggle').onclick = () => {
+        $('right-sidebar').classList.toggle('hidden');
+        $('right-sidebar').classList.toggle('flex');
+      };
+
+      // ---------- TURN Loader ----------
+      async function loadTurn(domain, key, silent) {
+        const d = (domain || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+        const k = (key || '').trim();
+        if (!d || !k) {
+          state.iceServers = [...DEFAULT_ICE];
+          $('turn-state-msg').textContent = 'Using free Google + Cloudflare STUN servers.';
+          return false;
+        }
+        try {
+          const res = await fetch(`https://${d}/api/v1/turn/credentials?apiKey=${encodeURIComponent(k)}`);
+          if (!res.ok) throw new Error();
+          const list = await res.json();
+          if (!Array.isArray(list) || !list.length) throw new Error();
+          state.iceServers = [...DEFAULT_ICE, ...list];
+          $('turn-state-msg').textContent = `TURN active (${list.length} relay servers loaded).`;
+          try { localStorage.setItem('cl_td', d); localStorage.setItem('cl_tk', k); } catch (_) {}
+          if (!silent) toast('TURN relay active!', 'success');
+          return true;
+        } catch (_) {
+          if (!silent) toast('Could not load TURN credentials. Check domain & key.', 'error');
+          return false;
+        }
+      }
+      $('turn-save-btn').onclick = async () => {
+        if (await loadTurn($('turn-domain').value, $('turn-key').value, false)) toggleModal('turn-modal', false);
+      };
+      $('turn-reset-btn').onclick = () => {
+        $('turn-domain').value = ''; $('turn-key').value = '';
+        state.iceServers = [...DEFAULT_ICE];
+        try { localStorage.removeItem('cl_td'); localStorage.removeItem('cl_tk'); } catch (_) {}
+        $('turn-state-msg').textContent = 'Reset to default STUN servers.';
+        toast('Reset to STUN.', 'info');
+      };
+
+      // ---------- Render Functions ----------
+      const SAMPLE_ROOMS = [
+        { code: 'DEMO1', name: 'Midnight Sci-Fi Club', members: 1, nowPlaying: 'Open preview to test', demo: true },
+        { code: 'DEMO2', name: 'Weekend Comedy Night', members: 1, nowPlaying: 'YouTube & MP4 ready', demo: true },
+        { code: 'DEMO3', name: 'Chill Hangout Lounge', members: 1, nowPlaying: 'Voice + Video Room', demo: true }
+      ];
+
+      function renderRooms(list) {
+        const grid = $('rooms-grid');
+        grid.innerHTML = '';
+        const items = list && list.length ? list : (state.liveServer ? [] : SAMPLE_ROOMS);
+        if (!items.length) {
+          grid.innerHTML = `<div class="col-span-full p-8 rounded-2xl bg-surface border border-line text-center text-sm text-zinc-400">No public rooms yet. Click <strong class="text-white">Create Room</strong> to start one!</div>`;
+          return;
+        }
+        items.forEach(r => {
+          const card = document.createElement('div');
+          card.className = 'p-5 rounded-2xl bg-surface border border-line hover:border-indigo-500/50 transition flex flex-col justify-between gap-4';
+          card.innerHTML = `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-[10px] font-bold tracking-wider">${escapeHtml(r.code)}</span>
+                <span class="text-[11px] text-zinc-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${r.members} online</span>
+              </div>
+              <h3 class="text-base font-bold text-white truncate">${escapeHtml(r.name)}</h3>
+              <p class="text-xs text-zinc-400 truncate">${escapeHtml(r.nowPlaying || 'Ready to cast')}</p>
+            </div>
+            <button class="w-full py-2 rounded-xl bg-card hover:bg-indigo-600 text-white text-xs font-bold transition">${r.demo ? 'Try Preview Room' : 'Join Room'}</button>
+          `;
+          card.querySelector('button').onclick = () => {
+            const name = $('quick-name').value.trim() || 'Guest';
+            if (r.demo) enterLocalRoom(r.code, r.name, name);
+            else joinServerRoom(r.code, name);
+          };
+          grid.appendChild(card);
+        });
+      }
+
+      function renderChatMsg(m) {
+        const log = $('chat-log');
+        const wrap = document.createElement('div');
+        if (m.system) {
+          wrap.className = 'text-center';
+          const pill = document.createElement('span');
+          pill.className = 'inline-block px-2.5 py-0.5 rounded-full bg-white/5 text-[11px] text-zinc-400';
+          pill.textContent = m.text;
+          wrap.appendChild(pill);
+        } else {
+          const isMe = m.senderId === state.myId;
+          wrap.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+          const meta = document.createElement('span');
+          meta.className = 'text-[10px] text-zinc-500 mb-0.5 px-1';
+          meta.textContent = m.sender;
+          const b = document.createElement('div');
+          b.className = `max-w-[85%] px-3 py-2 rounded-2xl text-xs break-words ${isMe ? 'bg-indigo-600 text-white rounded-br-sm' : 'bg-card text-zinc-100 rounded-bl-sm'}`;
+          b.textContent = m.text;
+          wrap.appendChild(meta);
+          wrap.appendChild(b);
+        }
+        log.appendChild(wrap);
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function renderQueue() {
+        $('queue-count').textContent = state.queue.length;
+        const box = $('queue-list');
+        box.innerHTML = '';
+        if (!state.queue.length) {
+          box.innerHTML = `<p class="text-xs text-zinc-500 text-center py-4">Queue is empty. Add videos so everyone can watch next!</p>`;
+          return;
+        }
+        state.queue.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'p-2.5 rounded-xl bg-base border border-line flex items-center justify-between gap-2';
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold text-white truncate">${escapeHtml(item.title)}</p>
+              <p class="text-[10px] text-zinc-500 truncate">Added by ${escapeHtml(item.by)}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button class="q-play p-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white transition" title="Play now"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>
+              <button class="q-del p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 transition" title="Remove"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          `;
+          row.querySelector('.q-play').onclick = () => castUrl(item.url, item.title);
+          row.querySelector('.q-del').onclick = () => {
+            if (state.liveServer) state.socket.emit('queue-remove', { id: item.id });
+            else { state.queue = state.queue.filter(q => q.id !== item.id); renderQueue(); }
+          };
+          box.appendChild(row);
+        });
+        // PWA Install Prompt & Service Worker
+      let deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const ib = document.getElementById('install-app-btn');
+        if (ib) { ib.classList.remove('hidden'); ib.classList.add('inline-flex'); }
+      });
+      const installBtn = document.getElementById('install-app-btn');
+      if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            installBtn.classList.add('hidden');
+          } else {
+            toast('On Android Chrome: tap Menu (⋮) → Install app. On iPhone Safari: Share → Add to Home Screen.', 'info');
+          }
+        });
+      }
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+
+      refreshIcons();
+      }
+
+      function renderPeople() {
+        $('people-count').textContent = state.members.length;
+        const box = $('people-list');
+        box.innerHTML = '';
+        state.members.forEach(m => {
+          const row = document.createElement('div');
+          row.className = 'p-2.5 rounded-xl bg-base border border-line flex items-center justify-between gap-2';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-7 h-7 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white shrink-0">${escapeHtml((m.name || 'U').charAt(0).toUpperCase())}</div>
+              <span class="text-xs font-semibold text-white truncate">${escapeHtml(m.name)}${m.id === state.myId ? ' (You)' : ''}</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-zinc-400">
+              <i data-lucide="${m.micOn ? 'mic' : 'mic-off'}" class="w-3.5 h-3.5 ${m.micOn ? 'text-emerald-400' : 'text-rose-400'}"></i>
+              <i data-lucide="${m.camOn ? 'video' : 'video-off'}" class="w-3.5 h-3.5 ${m.camOn ? 'text-emerald-400' : 'text-rose-400'}"></i>
+            </div>
+          `;
+          box.appendChild(row);
+        });
+        refreshIcons();
+      }
+
+      function spawnEmoji(emoji) {
+        const el = document.createElement('div');
+        el.className = 'reaction-pop';
+        el.textContent = emoji;
+        el.style.left = `${12 + Math.random() * 72}%`;
+        $('reactions-layer').appendChild(el);
+        setTimeout(() => el.remove(), 2700);
+      }
+
+      // ---------- Room Entry / Exit ----------
+      function showRoomScreen(room) {
+        state.room = room;
+        state.members = room.members || [];
+        state.queue = room.queue || [];
+        $('lobby-header').classList.add('hidden');
+        $('lobby-view').classList.add('hidden');
+        $('room-view').classList.remove('hidden');
+        $('room-view').classList.add('flex');
+        $('room-title-label').textContent = room.name;
+        $('room-code-badge').textContent = room.code;
+        $('local-avatar-letter').textContent = state.myName.charAt(0).toUpperCase();
+        $('room-mode-pill').textContent = state.liveServer ? 'Live Server' : 'Preview Mode';
+        $('chat-log').innerHTML = '';
+        (room.messages || []).forEach(renderChatMsg);
+        renderQueue();
+        renderPeople();
+        if (room.media && room.media.url) applyMedia(room.media);
+        refreshIcons();
+      }
+
+      function enterLocalRoom(code, name, userName) {
+        state.myName = userName;
+        state.myId = 'local-me';
+        showRoomScreen({
+          code, name,
+          members: [{ id: 'local-me', name: userName, camOn: false, micOn: false }],
+          queue: [],
+          messages: [{ system: true, text: 'Preview mode active. Deploy server.js (inside the ZIP) on Render.com for real multi-city live rooms!' }]
+        });
+      }
+
+      function joinServerRoom(code, userName) {
+        state.myName = userName;
+        state.socket.emit('join-room', { code, userName });
+      }
+
+      function leaveRoom() {
+        if (state.liveServer && state.socket) state.socket.emit('leave-room');
+        state.pcs.forEach(pc => { try { pc.close(); } catch (_) {} });
+        state.pcs.clear(); state.pendingIce.clear();
+        $('remote-cams').innerHTML = '';
+        if (state.localStream) { state.localStream.getTracks().forEach(t => t.stop()); state.localStream = null; }
+        state.camOn = false; state.micOn = false; updateDockMediaUI();
+        stopCast(false);
+        $('room-view').classList.add('hidden');
+        $('room-view').classList.remove('flex');
+        $('lobby-header').classList.remove('hidden');
+        $('lobby-view').classList.remove('hidden');
+      }
+
+      // ---------- Media / WebRTC ----------
+      function updateDockMediaUI() {
+        $('dock-mic-icon').setAttribute('data-lucide', state.micOn ? 'mic' : 'mic-off');
+        $('dock-mic-icon').className = `w-4 h-4 ${state.micOn ? 'text-emerald-400' : 'text-rose-400'}`;
+        $('dock-cam-icon').setAttribute('data-lucide', state.camOn ? 'video' : 'video-off');
+        $('dock-cam-icon').className = `w-4 h-4 ${state.camOn ? 'text-emerald-400' : 'text-rose-400'}`;
+        if (state.camOn && state.localStream) {
+          $('local-cam').srcObject = state.localStream;
+          $('local-cam').classList.remove('hidden');
+          $('local-cam-off').classList.add('hidden');
+        } else {
+          $('local-cam').classList.add('hidden');
+          $('local-cam-off').classList.remove('hidden');
+        }
+        const me = state.members.find(m => m.id === state.myId);
+        if (me) { me.camOn = state.camOn; me.micOn = state.micOn; renderPeople(); }
+        if (state.liveServer && state.socket) state.socket.emit('media-status', { camOn: state.camOn, micOn: state.micOn });
+        refreshIcons();
+      }
+
+      async function ensureStream(kind) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          toast('Open on HTTPS to use camera/mic.', 'warn'); return false;
+        }
+        try {
+          const s = await navigator.mediaDevices.getUserMedia(kind === 'both' ? { video: true, audio: true } : kind === 'cam' ? { video: true } : { audio: true });
+          if (!state.localStream) state.localStream = new MediaStream();
+          s.getTracks().forEach(t => state.localStream.addTrack(t));
+          if (state.localStream.getVideoTracks().length) state.camOn = true;
+          if (state.localStream.getAudioTracks().length) state.micOn = true;
+          updateDockMediaUI();
+          // Update existing peer connections or renegotiate cleanly
+          state.members.forEach(m => {
+            if (m.id === state.myId) return;
+            const pc = state.pcs.get(`${m.id}:cam`);
+            if (pc && pc.connectionState !== 'closed' && pc.connectionState !== 'failed') {
+              let needsOffer = false;
+              state.localStream.getTracks().forEach(t => {
+                const sender = pc.getSenders().find(sd => sd.track && sd.track.kind === t.kind);
+                if (sender) sender.replaceTrack(t).catch(() => {});
+                else { pc.addTrack(t, state.localStream); needsOffer = true; }
+              });
+              if (needsOffer) createOffer(m.id, 'cam');
+            } else {
+              createOffer(m.id, 'cam');
+            }
+          });
+          return true;
+        } catch (err) {
+          toast(`Could not open ${kind}: allow permission on HTTPS link.`, 'error');
+          return false;
+        }
+      }
+
+      $('dock-mic-btn').onclick = async () => {
+        const tracks = state.localStream ? state.localStream.getAudioTracks() : [];
+        if (!tracks.length) return ensureStream('mic');
+        state.micOn = !state.micOn;
+        tracks.forEach(t => t.enabled = state.micOn);
+        updateDockMediaUI();
+      };
+      $('dock-cam-btn').onclick = async () => {
+        const tracks = state.localStream ? state.localStream.getVideoTracks() : [];
+        if (!tracks.length) return ensureStream('cam');
+        state.camOn = !state.camOn;
+        tracks.forEach(t => t.enabled = state.camOn);
+        updateDockMediaUI();
+      };
+
+      function getOrCreatePC(peerId, channel) {
+        const key = `${peerId}:${channel}`;
+        if (state.pcs.has(key)) return state.pcs.get(key);
+        const pc = new RTCPeerConnection({ iceServers: state.iceServers });
+        state.pcs.set(key, pc);
+
+        pc.onicecandidate = (e) => {
+          if (e.candidate && state.liveServer) {
+            state.socket.emit('webrtc-ice', { to: peerId, candidate: e.candidate, channel });
+          }
+        };
+
+        pc.ontrack = (e) => {
+          const stream = e.streams[0];
+          if (channel === 'cast') {
+            showRemoteCast(stream);
+          } else {
+            attachRemoteCam(peerId, stream);
+          }
+        };
+
+        if (channel === 'cam' && state.localStream) {
+          state.localStream.getTracks().forEach(t => pc.addTrack(t, state.localStream));
+        } else if (channel === 'cast' && state.castStream) {
+          state.castStream.getTracks().forEach(t => pc.addTrack(t, state.castStream));
+        }
+        return pc;
+      }
+
+      async function createOffer(peerId, channel) {
+        if (!state.liveServer) return;
+        const pc = getOrCreatePC(peerId, channel);
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          state.socket.emit('webrtc-offer', { to: peerId, sdp: offer, channel });
+        } catch (_) {}
+      }
+
+      function attachRemoteCam(peerId, stream) {
+        let tile = document.getElementById(`tile-${peerId}`);
+        if (!tile) {
+          const member = state.members.find(m => m.id === peerId);
+          tile = document.createElement('div');
+          tile.id = `tile-${peerId}`;
+          tile.className = 'relative h-full aspect-video rounded-xl bg-card border border-line overflow-hidden shrink-0';
+          tile.innerHTML = `<video class="w-full h-full object-cover" autoplay playsinline></video><span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-semibold text-white">${escapeHtml(member ? member.name : 'Friend')}</span>`;
+          $('remote-cams').appendChild(tile);
+        }
+        const vid = tile.querySelector('video');
+        vid.srcObject = stream;
+        vid.play().catch(() => {});
+      }
+
+      // ---------- Casting ----------
+      function resetStage() {
+        $('empty-stage').classList.add('hidden');
+        $('yt-frame').classList.add('hidden'); $('yt-frame').src = '';
+        $('stage-video').classList.add('hidden'); $('stage-video').pause();
+        $('stage-video').srcObject = null; $('stage-video').removeAttribute('src'); $('stage-video').muted = false;
+        $('dock-sync-btn').classList.add('hidden'); $('dock-sync-btn').classList.remove('flex');
+        $('stop-cast-top').classList.remove('hidden');
+      }
+
+      function stopCast(emit = true) {
+        if (state.castStream) { state.castStream.getTracks().forEach(t => t.stop()); state.castStream = null; }
+        state.activeMediaType = null;
+        $('yt-frame').classList.add('hidden'); $('yt-frame').src = '';
+        $('stage-video').classList.add('hidden'); $('stage-video').pause();
+        $('stage-video').srcObject = null; $('stage-video').removeAttribute('src');
+        $('empty-stage').classList.remove('hidden');
+        $('stop-cast-top').classList.add('hidden');
+        $('dock-sync-btn').classList.add('hidden'); $('dock-sync-btn').classList.remove('flex');
+        if (emit && state.liveServer) state.socket.emit('stop-media');
+      }
+
+      function applyMedia(m) {
+        resetStage();
+        if (m.type === 'youtube') {
+          state.activeMediaType = 'youtube';
+          $('yt-frame').src = `https://www.youtube.com/embed/${encodeURIComponent(m.ytId)}?rel=0&modestbranding=1&playsinline=1`;
+          $('yt-frame').classList.remove('hidden');
+        } else if (m.type === 'direct') {
+          state.activeMediaType = 'direct';
+          $('stage-video').src = m.url;
+          $('stage-video').classList.remove('hidden');
+          $('stage-video').play().catch(() => {});
+          $('dock-sync-btn').classList.remove('hidden'); $('dock-sync-btn').classList.add('flex');
+        }
+      }
+
+      function castUrl(url, title) {
+        const clean = (url || '').trim();
+        if (!clean) return toast('Enter a YouTube or .mp4 URL.', 'warn');
+        const ytId = parseYT(clean);
+        const media = ytId
+          ? { type: 'youtube', ytId, url: clean, title: title || 'YouTube Video' }
+          : { type: 'direct', url: clean, title: title || 'Direct Video' };
+        applyMedia(media);
+        if (state.liveServer) state.socket.emit('set-media', media);
+        toggleModal('cast-modal', false);
+        toast('Now casting to room!', 'success');
+      }
+
+      function showRemoteCast(stream) {
+        resetStage();
+        state.activeMediaType = 'remote';
+        $('stage-video').srcObject = stream;
+        $('stage-video').classList.remove('hidden');
+        $('stage-video').play().catch(() => toast('Tap Play to hear audio.', 'info'));
+      }
+
+      $('play-now-url-btn').onclick = () => castUrl($('cast-url-input').value, $('cast-title-input').value);
+      $('add-queue-url-btn').onclick = () => {
+        const url = $('cast-url-input').value.trim();
+        if (!url) return toast('Enter a URL first.', 'warn');
+        const title = $('cast-title-input').value.trim() || url.slice(0, 40);
+        if (state.liveServer) state.socket.emit('queue-add', { url, title });
+        else { state.queue.push({ id: String(Date.now()), url, title, by: state.myName }); renderQueue(); }
+        $('cast-url-input').value = ''; $('cast-title-input').value = '';
+        toast('Added to queue!', 'success');
+      };
+
+      $('local-file-input').onchange = (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        state.localFile = f;
+        $('file-label').textContent = `${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)`;
+        $('sync-file-btn').disabled = false;
+        $('stream-file-btn').disabled = false;
+      };
+
+      $('sync-file-btn').onclick = () => {
+        if (!state.localFile) return;
+        resetStage();
+        if (state.localFileUrl) URL.revokeObjectURL(state.localFileUrl);
+        state.localFileUrl = URL.createObjectURL(state.localFile);
+        state.activeMediaType = 'file-sync';
+        $('stage-video').src = state.localFileUrl;
+        $('stage-video').classList.remove('hidden');
+        $('dock-sync-btn').classList.remove('hidden'); $('dock-sync-btn').classList.add('flex');
+        toggleModal('cast-modal', false);
+        toast('File Sync ready! Ask friend to pick the same file.', 'success');
+      };
+
+      $('stream-file-btn').onclick = () => {
+        if (!state.localFile) return;
+        resetStage();
+        if (state.localFileUrl) URL.revokeObjectURL(state.localFileUrl);
+        state.localFileUrl = URL.createObjectURL(state.localFile);
+        state.activeMediaType = 'file-stream';
+        $('stage-video').src = state.localFileUrl;
+        $('stage-video').classList.remove('hidden');
+        $('stage-video').onplaying = () => {
+          if (state.castStream) return;
+          const cap = $('stage-video').captureStream || $('stage-video').mozCaptureStream;
+          if (!cap) return toast('Live file stream not supported here. Use Sync Same File.', 'warn');
+          state.castStream = cap.call($('stage-video'));
+          state.members.forEach(m => { if (m.id !== state.myId) createOffer(m.id, 'cast'); });
+        };
+        $('stage-video').play().catch(() => {});
+        toggleModal('cast-modal', false);
+      };
+
+      $('start-screen-btn').onclick = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          return toast('Screen share works on desktop Chrome/Edge only.', 'warn');
+        }
+        try {
+          const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+          resetStage();
+          state.activeMediaType = 'screen';
+          state.castStream = stream;
+          $('stage-video').srcObject = stream;
+          $('stage-video').muted = true;
+          $('stage-video').classList.remove('hidden');
+          $('stage-video').play().catch(() => {});
+          stream.getVideoTracks()[0].onended = () => stopCast(true);
+          state.members.forEach(m => { if (m.id !== state.myId) createOffer(m.id, 'cast'); });
+          toggleModal('cast-modal', false);
+          toast('Sharing screen!', 'success');
+        } catch (_) { toast('Screen share cancelled.', 'info'); }
+      };
+
+      $('stop-cast-top').onclick = () => stopCast(true);
+      $('dock-sync-btn').onclick = () => {
+        if (!state.liveServer) return toast('Synced locally (Preview Mode).', 'info');
+        state.socket.emit('sync-action', { action: $('stage-video').paused ? 'pause' : 'play', time: $('stage-video').currentTime });
+        toast('Time synced!', 'success');
+      };
+
+      ['play', 'pause', 'seeked'].forEach(ev => {
+        $('stage-video').addEventListener(ev, () => {
+          if (!state.liveServer || state.applyingSync) return;
+          if (state.activeMediaType !== 'direct' && state.activeMediaType !== 'file-sync') return;
+          state.socket.emit('sync-action', { action: ev === 'seeked' ? ($('stage-video').paused ? 'pause' : 'play') : ev, time: $('stage-video').currentTime });
+        });
+      });
+
+      // ---------- Actions ----------
+      $('confirm-create-btn').onclick = () => {
+        const roomName = $('new-room-name').value.trim() || 'Movie Room';
+        const userName = $('new-user-name').value.trim() || $('quick-name').value.trim() || 'Host';
+        const isPublic = $('new-room-public').checked;
+        state.myName = userName;
+        toggleModal('create-modal', false);
+        if (state.liveServer) {
+          state.socket.emit('create-room', { roomName, userName, isPublic });
+        } else {
+          const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+          enterLocalRoom(code, roomName, userName);
+        }
+      };
+
+      $('quick-join-btn').onclick = () => {
+        const code = $('quick-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const userName = $('quick-name').value.trim() || 'Guest';
+        if (code.length < 4) return toast('Enter a valid room code.', 'warn');
+        if (state.liveServer) joinServerRoom(code, userName);
+        else enterLocalRoom(code, `Room ${code}`, userName);
+      };
+
+      $('copy-code-btn').onclick = () => copyText(state.room ? state.room.code : '', 'Room Code');
+      $('people-invite-btn').onclick = () => {
+        const url = `${window.location.href.split('#')[0].split('?')[0]}?room=${encodeURIComponent(state.room ? state.room.code : '')}`;
+        copyText(url, 'Invite Link');
+      };
+      $('dock-leave-btn').onclick = leaveRoom;
+      $('refresh-rooms-btn').onclick = () => {
+        if (state.liveServer) state.socket.emit('list-rooms');
+        else renderRooms([]);
+      };
+
+      document.querySelectorAll('.react-btn').forEach(btn => {
+        btn.onclick = () => {
+          spawnEmoji(btn.dataset.emoji);
+          if (state.liveServer) state.socket.emit('reaction', { emoji: btn.dataset.emoji });
+        };
+      });
+
+      $('chat-form').onsubmit = (e) => {
+        e.preventDefault();
+        const text = $('chat-input').value.trim();
+        if (!text) return;
+        if (state.liveServer) state.socket.emit('chat-message', { text });
+        else renderChatMsg({ senderId: state.myId, sender: state.myName, text });
+        $('chat-input').value = '';
+      };
+
+      // ---------- Init Socket.io if Backend Exists ----------
+      function initSocketIfAvailable() {
+        if (typeof window.io === 'function') {
+          const socket = window.io();
+          state.socket = socket;
+          socket.on('connect', () => {
+            state.liveServer = true;
+            $('server-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+            $('server-text').textContent = 'Server Online';
+            socket.emit('list-rooms');
+          });
+          socket.on('disconnect', () => {
+            state.liveServer = false;
+            $('server-dot').className = 'w-2 h-2 rounded-full bg-rose-400';
+            $('server-text').textContent = 'Reconnecting...';
+          });
+          socket.on('rooms-list', renderRooms);
+          socket.on('room-error', ({ message }) => toast(message, 'error'));
+          socket.on('room-joined', ({ room, you }) => { state.myId = you; showRoomScreen(room); });
+          socket.on('peer-joined', ({ member, msg }) => {
+            if (!state.members.find(m => m.id === member.id)) state.members.push(member);
+            renderPeople();
+            renderChatMsg(msg);
+            if (state.localStream) createOffer(member.id, 'cam');
+            if (state.castStream) createOffer(member.id, 'cast');
+          });
+          socket.on('peer-left', ({ id, msg }) => {
+            state.members = state.members.filter(m => m.id !== id);
+            renderPeople();
+            renderChatMsg(msg);
+            const t = document.getElementById(`tile-${id}`); if (t) t.remove();
+            ['cam', 'cast'].forEach(ch => {
+              const k = `${id}:${ch}`;
+              if (state.pcs.has(k)) { try { state.pcs.get(k).close(); } catch (_) {} state.pcs.delete(k); }
+            });
+          });
+          socket.on('members-updated', (list) => { state.members = list; renderPeople(); });
+          socket.on('media-updated', applyMedia);
+          socket.on('media-stopped', () => stopCast(false));
+          socket.on('sync-action', ({ action, time }) => {
+            if (state.activeMediaType !== 'direct' && state.activeMediaType !== 'file-sync') return;
+            state.applyingSync = true;
+            const v = $('stage-video');
+            if (typeof time === 'number' && Math.abs(v.currentTime - time) > 1.2) v.currentTime = time;
+            if (action === 'play') v.play().catch(() => {});
+            if (action === 'pause') v.pause();
+            setTimeout(() => { state.applyingSync = false; }, 250);
+          });
+          socket.on('queue-updated', (q) => { state.queue = q; renderQueue(); });
+          socket.on('chat-message', renderChatMsg);
+          socket.on('reaction', ({ emoji }) => spawnEmoji(emoji));
+          async function flushPendingIce(key, pc) {
+            const list = state.pendingIce.get(key) || [];
+            state.pendingIce.delete(key);
+            for (const c of list) {
+              try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+            }
+          }
+          socket.on('webrtc-offer', async ({ from, sdp, channel }) => {
+            const key = `${from}:${channel}`;
+            const pc = getOrCreatePC(from, channel);
+            try {
+              if (pc.signalingState !== 'stable') {
+                await pc.setLocalDescription({ type: 'rollback' });
+              }
+              await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+              await flushPendingIce(key, pc);
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              socket.emit('webrtc-answer', { to: from, sdp: answer, channel });
+            } catch (_) {}
+          });
+          socket.on('webrtc-answer', async ({ from, sdp, channel }) => {
+            const key = `${from}:${channel}`;
+            const pc = state.pcs.get(key);
+            if (!pc) return;
+            try {
+              if (pc.signalingState === 'have-local-offer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+                await flushPendingIce(key, pc);
+              }
+            } catch (_) {}
+          });
+          socket.on('webrtc-ice', async ({ from, candidate, channel }) => {
+            if (!candidate) return;
+            const key = `${from}:${channel}`;
+            const pc = state.pcs.get(key);
+            if (pc && pc.remoteDescription) {
+              try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
+            } else {
+              const q = state.pendingIce.get(key) || [];
+              q.push(candidate);
+              state.pendingIce.set(key, q);
+            }
+          });
+        } else {
+          $('server-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+          $('server-text').textContent = 'Preview Mode';
+          renderRooms([]);
+        }
+      }
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('room')) $('quick-code').value = params.get('room').toUpperCase();
+        const td = localStorage.getItem('cl_td'), tk = localStorage.getItem('cl_tk');
+        if (td && tk) { $('turn-domain').value = td; $('turn-key').value = tk; loadTurn(td, tk, true); }
+      } catch (_) {}
+
+      function bootConnection() {
+        initSocketIfAvailable();
+      }
+      if (window.__socketLoadState === 'loaded' || window.__socketLoadState === 'failed') {
+        bootConnection();
+      } else {
+        window.__onSocketReady = () => bootConnection();
+      }
+      refreshIcons();
+    })();
+  </script>
+</body>
+</html>
